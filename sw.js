@@ -1,4 +1,4 @@
-const CACHE='ma-promo-pwa-3.0.4-v1';
+const CACHE='ma-promo-pwa-3.0.5-v1';
 const ASSETS=['./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(a=>new Request(a,{cache:"reload"}))))));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('ma-promo-pwa-')&&k!==CACHE)await caches.delete(k);await self.clients.claim();})()));
