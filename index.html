@@ -977,10 +977,24 @@ function catPosition306(){
   const valid=m=>[m.rx,m.ry,m.w,m.h].every(Number.isFinite)&&m.rx>=0&&m.ry>=0&&m.w>0&&m.h>0&&m.rx+m.w<=1.001&&m.ry+m.h<=1.001;
   const candidates=markers.filter(m=>valid(m)&&(m.kind==='code'||(m.kind==='legacy'&&m.h<=.045&&m.w<=.35)));
   const overlap=(a,b)=>Math.max(0,Math.min(a.rx+a.w,b.rx+b.w)-Math.max(a.rx,b.rx))*Math.max(0,Math.min(a.ry+a.h,b.ry+b.h)-Math.max(a.ry,b.ry));
+  // Separate small edge overlaps at render time; never alter saved rectangles.
+  const original=candidates.map(m=>({...m}));
+  const ambiguous=new Set();
+  for(let i=0;i<original.length;i++)for(let j=i+1;j<original.length;j++){
+   const a=original[i],b=original[j];if(a.row===b.row||overlap(a,b)<=0)continue;
+   const ox=Math.min(a.rx+a.w,b.rx+b.w)-Math.max(a.rx,b.rx),oy=Math.min(a.ry+a.h,b.ry+b.h)-Math.max(a.ry,b.ry);
+   const axes=[{p:'rx',d:'w',o:ox},{p:'ry',d:'h',o:oy}].filter(({p,d,o})=>o<=.20*Math.min(a[d],b[d])&&Math.abs(a[p]+a[d]/2-b[p]-b[d]/2)>o).sort((u,v)=>u.o/Math.min(a[u.d],b[u.d])-v.o/Math.min(a[v.d],b[v.d]));
+   if(!axes.length){ambiguous.add(candidates[i]);ambiguous.add(candidates[j]);continue;}
+   const {p,d}=axes[0],left=a[p]<b[p]?i:j,right=left===i?j:i;
+   const cut=(original[left][p]+original[left][d]+original[right][p])/2;
+   const l=candidates[left],r=candidates[right],end=r[p]+r[d];
+   l[d]=Math.min(l[d],cut-l[p]);r[p]=Math.max(r[p],cut);r[d]=end-r[p];
+  }
   const accepted=[];
   for(const m of markers)m.b.style.setProperty('display','none','important');
   for(const m of candidates.sort((a,b)=>Number(b.kind==='code')-Number(a.kind==='code'))){
-   if(candidates.some(k=>k.row!==m.row&&overlap(m,k)>0))continue;
+   if(ambiguous.has(m)||!valid(m)||candidates.some(k=>k.row!==m.row&&overlap(m,k)>1e-12))continue;
+   m.b.style.left=m.rx*100+'%';m.b.style.top=m.ry*100+'%';
    if(accepted.some(k=>k.row===m.row&&overlap(m,k)>.5*Math.min(m.w*m.h,k.w*k.h)))continue;
    accepted.push(m);m.b.style.removeProperty('display');m.b.classList.add('code376');
    m.b.style.setProperty('width',m.w*100+'%','important');m.b.style.setProperty('height',m.h*100+'%','important');
